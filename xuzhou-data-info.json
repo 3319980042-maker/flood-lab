@@ -203,5 +203,9 @@
     "delivery": "嵌入app.js，不新增上传文件",
     "attribution": "© OpenStreetMap contributors / OpenFreeMap",
     "original_city_photo_usage": "原云龙湖实拍照片继续用于项目简介与可选实验署名，原作者和许可信息保留"
+  },
+  "portal_panorama": {
+    "title": "湖滨洪涝场景",
+    "type": "AI-generated teaching illustration based on supplied visual reference; not a georeferenced photograph."
   }
 }

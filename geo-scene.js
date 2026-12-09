@@ -302,8 +302,7 @@ window.FloodGeoScene = (() => {
       ${hero===true?`<aside class="geo-poi-panel"><span class="eyebrow">实验点位</span><h3>在城市中理解灾情</h3><p>选择教学点位，拉近查看建筑与通道。</p><div class="geo-poi-list">${[['A','湖滨教学社区','人口 320 · 居住片区'],['H','教学医院 H','人口 120 · 重点保障'],['B','教学养老院 B','人口 80 · 重点保障'],['S','教学救援基地','专业队伍 · 资源出发点']].map(([id,t,d])=>`<button data-focus-node="${id}"><b>${id}</b><span>${t}<small>${d}</small></span><i>↗</i></button>`).join('')}</div><button class="geo-tour-button" data-geo-action="tour">▷ 场景漫游</button></aside>`:''}
       <div class="geo-bottom-bar"><span data-geo-altitude>滚轮拉近查看三维建筑</span><button data-geo-action="labels" aria-pressed="${labels}">点位标签</button><button data-geo-action="network" aria-pressed="${showNetwork}">${real?'真实路况':'教学路网'}</button><button data-geo-action="fullscreen">⛶ 全屏</button></div>
       <div class="geo-error" hidden role="alert"><strong>当前无法显示三维地图</strong><p>可重试加载，或继续使用教学路网完成实验。</p><button data-geo-action="retry">重试地图</button><button data-geo-action="topology">查看教学路网</button></div>
-      </div><div class="geo-legend"><span><i style="background:#24b893"></i>正常</span><span><i style="background:#e6a83c"></i>限行</span><span><i style="background:#ef6170"></i>阻断</span><span><i style="background:#4e91ff"></i>抢修</span><small>${real?'彩色道路参与真实路网计算':'彩色连线为教学任务通道'}</small></div>
-      <div class="geo-footer"><span>真实地理与建筑轮廓 · 示意楼高与外观 · ${real?'规则驱动灾情，非水动力淹没预测':'虚拟灾情、设施和教学通道'}</span><button data-geo-action="sources">数据来源与模型说明 ↗</button></div></section>`;
+      </div><div class="geo-legend"><span><i style="background:#24b893"></i>正常</span><span><i style="background:#e6a83c"></i>限行</span><span><i style="background:#ef6170"></i>阻断</span><span><i style="background:#4e91ff"></i>抢修</span></div></section>`;
   }
   function act(dataset){
     const button=document.createElement('button');
@@ -345,6 +344,13 @@ window.FloodGeoScene = (() => {
     })).then(entries=>Object.fromEntries(entries));
     return dataPromise;
   }
+  function addAttribution(target){
+    const control=new maplibregl.AttributionControl({compact:true,customAttribution:'<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>'});
+    target.addControl(control,'bottom-right');
+    const details=target.getContainer().querySelector('.maplibregl-ctrl-attrib');
+    details.open=false;
+    details.classList.remove('maplibregl-compact-show');
+  }
   function init(){
     failed=false;
     try{
@@ -356,7 +362,7 @@ window.FloodGeoScene = (() => {
       constrainCoverage();
       map.addControl(new maplibregl.NavigationControl({visualizePitch:true}),'bottom-right');
       map.addControl(new maplibregl.ScaleControl({maxWidth:100,unit:'metric'}),'bottom-left');
-      map.addControl(new maplibregl.AttributionControl({compact:true,customAttribution:'<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> · <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>'}),'bottom-right');
+      addAttribution(map);
       map.on('load',async()=>{
         try{fullData=await loadData();window.FloodLocalGeoData=fullData;addLayers(fullData);loaded=true;document.querySelector('.geo-loading')?.setAttribute('hidden','');sync();window.dispatchEvent(new Event('flood-map-ready'));}
         catch(error){console.error(error);failure();}
@@ -532,7 +538,7 @@ window.FloodGeoScene = (() => {
   }
 
   function addLayers(data){
-    for(const name of ['landuse','water','roads','buildings'])map.addSource(name,{type:'geojson',data:data[name],attribution:name==='buildings'?'OSM building footprints':''});
+    for(const name of ['landuse','water','roads','buildings'])map.addSource(name,{type:'geojson',data:data[name]});
     map.addLayer({id:'green',type:'fill',source:'landuse',paint:{'fill-color':['match',['get','class'],'residential','#c8c8b9','commercial','#c7c6ba','industrial','#bcbeb4','forest','#8e9e7e','wood','#8e9e7e','park','#a3b08e','grass','#b1ba9d','#bbc0aa'],'fill-opacity':.8}});
     map.addLayer({id:'water',type:'fill',source:'water',paint:{'fill-color':'#b4d8ef','fill-opacity':1}});
     map.addLayer({id:'water-outline',type:'line',source:'water',paint:{'line-color':'#9ec9e5','line-width':1}});
@@ -1043,7 +1049,6 @@ window.FloodGeoScene = (() => {
       case 'draw-clear':localAnnotations=[];if(ctx?.command)ctx.command.annotations=[];popup?.remove();cancelDrawing();syncAnnotations();window.dispatchEvent(new CustomEvent('command-annotations-remove',{detail:{all:true}}));break;
       case 'screenshot':{const url=exportSceneImage();if(!url)break;const link=document.createElement('a');link.href=url;link.download='徐州洪涝应急场景-'+new Date().toISOString().slice(0,10)+'.png';link.click();break;}
       case 'topology':if(ctx?.realLab){window.navigate?.('identify');break;}act({action:'geo-topology'});break;
-      case 'sources':act({action:'geo-sources'});break;
       case 'tour':if(tourTimer){stopTour();break;}flyTo('overview');button.textContent='Ⅱ 停止漫游';tourTimer=setTimeout(()=>{flyTo('district');tourTimer=setTimeout(()=>{flyTo('facility');tourTimer=setTimeout(stopTour,3500);},4500);},3500);break;
     }
   });
@@ -1059,7 +1064,7 @@ window.FloodGeoScene = (() => {
   document.addEventListener('fullscreenchange',()=>setTimeout(()=>map?.resize(),80));
   document.addEventListener('visibilitychange',()=>{applyWeather();updateHazardAnimation();});
   reducedMotion.addEventListener?.('change',()=>{applyWeather();updateHazardAnimation();});
-  return {template,detach,mount,focus,focusLocation,coverRegion,fitCoveredBounds,constrainCoverage,setClassroomForcesVisible,setClassroomLayers,getClassroomHazardLayers:()=>({floods:[...hazardFloodLayers],roads:[...hazardRoadLayers]}),getMap:()=>map,getData:()=>fullData,getPoints:()=>points,getCoverageBounds:()=>BOUNDS.map(point=>[...point]),
+  return {template,detach,mount,addAttribution,focus,focusLocation,coverRegion,fitCoveredBounds,constrainCoverage,setClassroomForcesVisible,setClassroomLayers,getClassroomHazardLayers:()=>({floods:[...hazardFloodLayers],roads:[...hazardRoadLayers]}),getMap:()=>map,getData:()=>fullData,getPoints:()=>points,getCoverageBounds:()=>BOUNDS.map(point=>[...point]),
     onAnnotation:callback=>{annotationCallback=typeof callback==='function'?callback:null;},setDrawing,
     getAnnotationDraft:()=>drawing?{...buildDrawing(),color:drawing.color,mode:drawing.mode,coordinates:drawing.coordinates.map(p=>[...p])}:null,
     setLocationPicker,exportSceneImage};
