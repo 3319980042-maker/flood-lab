@@ -653,31 +653,54 @@ window.FloodSelectControl=(()=>{
 window.FloodClassroomWorkspace=(()=>{
  'use strict';
  const e=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const groups=[['scene','场景图层',[['observe','地图总览','map'],['buildings','建筑与人口','building'],['hazards','灾情设置','alert']]],['analysis','空间研判',[['route','两点寻路','route'],['identify','孤岛识别','target'],['predict','学生预测','chart']]],['action','力量行动',[['forces','力量分布','users'],['dispatch','通道抢通','route']]],['learning','学习评价',[['score','评分机制','chart'],['events','过程记录','list']]],['extended','拓展协作',[['extensions','脚本与协作','list']]]];
- const tools=groups.flatMap(g=>g[2].map(([id,title,symbol])=>[id,title,title,symbol]));
+ const tools = {
+   observe: ['地图总览', 'map'],
+   buildings: ['选教学地点', 'building', '选建筑、填人口'],
+   hazards: ['看灾情', 'alert', '哪里积水、哪里断路'],
+   route: ['查通行路线', 'route'],
+   identify: ['找交通孤岛', 'target', '找出救援到不了的地点'],
+   predict: ['写下预测', 'chart', '先估算人数和花费'],
+   forces: ['看队伍分布', 'users'],
+   dispatch: ['派队抢通', 'route', '选路段、派队伍'],
+   score: ['查看评分', 'chart', '看得分和评分依据'],
+   events: ['看操作记录', 'list'],
+   extensions: ['拓展练习', 'list']
+ };
+ const preparation = {
+   buildings: tools.buildings,
+   hazards: ['设置灾情', 'alert', '设置积水和道路损毁'],
+   forces: ['配置抢通队伍', 'users', '安排驻地、人员和车辆']
+ };
+ const setupPhase = m => m.snapshot.phase === 'draft';
+ const toolLabel = (m, key) => (setupPhase(m) && preparation[key] || tools[key] || tools.observe)[0];
  const head=(a,b,c)=>'<div class="lc-tool-heading"><span class="lc-kicker">'+a+'</span><h3>'+b+'</h3><p>'+c+'</p></div>';
  const editable=m=>m.snapshot.phase==='draft'&&m.snapshot.role==='teacher';
  const locked=m=>editable(m)?'':'disabled';
  const field=(label,name,value,min,max,step=1)=>'<label class="field">'+label+'<input name="'+name+'" type="number" min="'+min+'" max="'+max+'" step="'+step+'" value="'+e(value)+'" required></label>';
  function rail(m, icon) {
-   const setup = m.setup || m.snapshot.phase === 'draft';
-   const primary = setup ? ['buildings','hazards','forces'] : ['identify','predict','dispatch','score'];
-   const entries = groups.flatMap(group => group[2]);
-   function button([key,label,symbol]) {
+   const setup = setupPhase(m);
+   const primary = setup ? ['buildings','hazards','forces'] : ['hazards','identify','predict','dispatch','score'];
+   const heading = setup ? '实验准备' : '实验步骤';
+   function button(key, index) {
+     const [, symbol, description] = (setup && preparation[key]) || tools[key];
+     const isStep = index !== undefined;
      const active = m.panelOpen && m.tool === key;
-     return `<button type="button" data-learning-tool="${key}" class="${active?'is-active':''}" aria-pressed="${active}">${icon(symbol)}<span>${label}</span></button>`;
+     const label = toolLabel(m, key);
+     const marker = isStep ? `<span class="lc-tool-step" aria-hidden="true">${index + 1}</span>` : icon(symbol);
+     const hint = isStep ? `<small>${description}</small>` : '';
+     return `<button type="button" data-learning-tool="${key}" class="${active?'is-active':''}" aria-pressed="${active}"${isStep ? ` aria-label="${label}" title="${description}"` : ''}>${marker}<span class="lc-tool-copy"><b>${label}</b>${hint}</span></button>`;
    }
-   const main = primary.map(key => button(entries.find(item => item[0] === key))).join('');
-   const extra = entries.filter(item => !primary.includes(item[0])).map(button).join('');
+   const main = primary.map((key,index) => button(key,index)).join('');
+   const extra = Object.keys(tools).filter(key => !primary.includes(key)).map(key => button(key)).join('');
    const open = !m.collapsedGroups.includes('more');
-   return `<nav class="lc-tool-rail lc-stack-rail" aria-label="实验工具"><section class="lc-core-tools" aria-label="${setup?'场景准备':'本轮实验'}">${main}</section><details class="lc-stack-group lc-more-tools" data-learning-stack="more" ${open?'open':''}><summary>更多工具</summary><div>${extra}</div></details></nav>`;
+   return `<nav class="lc-tool-rail lc-stack-rail" aria-label="实验工具"><section class="lc-core-tools" aria-label="${heading}"><p class="lc-tool-rail-title">${heading}</p>${main}</section><details class="lc-stack-group lc-more-tools" data-learning-stack="more" ${open?'open':''}><summary>更多工具</summary><div>${extra}</div></details></nav>`;
  }
  function buildings(m){const s=m.snapshot,d=m.siteDraft||{nodeId:'A'},node=s.nodes.find(n=>n.id===d.nodeId)||s.nodes.find(n=>n.id==='A'),choice=m.buildingChoice,saved=s.state.siteOverrides?.[node.id];return head('场景 / 建筑与人口','把教学地点落到建筑上','选择一栋实际地图建筑，设置本轮用途和教学人口。')+'<label class="field">教学地点<select id="learning-site">'+s.nodes.filter(n=>n.kind!=='junction').map(n=>'<option value="'+n.id+'" '+(n.id===node.id?'selected':'')+'>'+e(n.id+' · '+n.name)+'</option>').join('')+'</select></label><div class="lc-object-actions"><button data-learning="pick-building">'+(m.buildingSelecting?'请点击地图中的建筑':'在地图上选择建筑')+'</button><button data-learning="focus-site">定位地点 ↗</button></div><div class="lc-building-choice">'+(choice?'<span class="lc-status-tag is-good">已选建筑</span><b>'+e(choice.name)+'</b><small>'+e(choice.id)+' · 示意高度 '+Math.round(choice.height)+'米</small>':'<b>尚未选择新建筑</b><small>拉近三维街区后点击建筑；当前仍使用已保存地点。</small>')+'</div>'+(choice&&editable(m)?'<button class="lc-wide" data-learning="hazard-at-building">在该建筑附近添加灾情</button>':'')+'<form id="learning-site-config"><fieldset '+locked(m)+'><label class="field">教学名称<input name="name" value="'+e(d.name??node.name)+'" maxlength="40" required></label>'+field('教学人口 / 人','population',d.population??node.pop,0,node.kind==='base'?0:10000)+'<button type="submit" class="primary lc-wide" '+(!choice||m.busy?'disabled':'')+'>保存地点与人口</button></fieldset></form>'+(saved&&editable(m)?'<button class="lc-text-button" data-learning="reset-site">恢复本地点默认设置</button>':'')+'<p class="hint">'+(editable(m)?'用途与人口是教学设定；保存后重新计算道路接入、灾情影响和可达性。':'实验已开始，地点和人口已锁定；可查看与定位。')+'</p><details class="lc-panel-detail"><summary>已配置地点 · '+Object.keys(s.state.siteOverrides||{}).length+'处</summary>'+s.nodes.filter(n=>s.state.siteOverrides?.[n.id]).map(n=>'<button class="lc-place-row" data-learning-site="'+n.id+'"><b>'+e(n.name)+'</b><span>'+n.pop+'人 ↗</span></button>').join('')+'</details>'}
  function forces(m){const s=m.snapshot,c=s.crews.find(c=>c.id===m.forceSelection)||s.crews[0],d=m.forceDraft||c,base=s.nodes.find(n=>n.id===(c.baseNode||'S')),free=s.crews.filter(c=>!c.job),sum=(list,k)=>list.reduce((a,c)=>a+(c[k]??0),0);return head('行动 / 人员力量','看清驻地与作业状态','地图显示待命驻地、在途队伍与现场作业；选择队伍查看配置。')+'<div class="lc-force-totals"><span>待命人员<b>'+sum(free,'people')+'<small>人</small></b></span><span>可用车辆<b>'+sum(free,'vehicles')+'<small>辆</small></b></span><span>作业队伍<b>'+s.crews.filter(c=>c.job).length+'<small>/ '+s.crews.length+'</small></b></span></div><label class="field">队伍<select id="learning-force">'+s.crews.map(t=>'<option value="'+t.id+'" '+(t.id===c.id?'selected':'')+'>'+e(t.name)+(t.job?' · 执行中':' · 待命')+'</option>').join('')+'</select></label><div class="lc-force-state"><b>'+e(c.job?(s.state.time<c.job.start+c.job.travel?'沿路进场':'现场作业'):'驻地待命')+'</b><span>'+e(base?.name||'救援基地')+' · '+({road:'道路清障',pump:'排涝',bridge:'桥梁加固'})[c.type]+(c.job?' → '+c.job.edge+' · T+'+c.job.end+'完成':'')+'</span></div><div class="lc-object-actions"><button data-learning="focus-force">定位队伍 ↗</button>'+(s.phase==='running'?'<button data-learning-tool="dispatch">选择抢通任务</button>':'')+'</div>'+(editable(m)?'<form id="learning-force-config"><fieldset '+(m.busy?'disabled':'')+'><label class="field">队伍名称<input name="name" maxlength="40" value="'+e(d.name)+'" required></label><label class="field">驻地<select name="baseNode">'+s.nodes.filter(n=>n.kind!=='junction').map(n=>'<option value="'+n.id+'" '+((d.baseNode||'S')===n.id?'selected':'')+'>'+e(n.name)+'</option>').join('')+'</select></label><div class="lc-compact-fields">'+field('人员 / 人','people',d.people??16,0,1000)+field('车辆 / 辆','vehicles',d.vehicles??3,0,200)+field('装备 / 件','materials',d.materials??20,0,200)+field('作业效率 / 倍','speed',d.speed,.5,2,.1)+'</div><button class="primary lc-wide" type="submit">保存力量配置</button></fieldset></form>':'<dl class="lc-info-list"><div><dt>人员</dt><dd>'+(c.people??16)+'人</dd></div><div><dt>车辆 / 装备</dt><dd>'+(c.vehicles??3)+'辆 / '+(c.materials??20)+'件</dd></div><div><dt>作业效率</dt><dd>'+c.speed+'倍</dd></div></dl>')+'<p class="hint">整队派遣时人员、车辆、装备随队占用，作业完成归还待命；工期由进场时间和作业效率决定，费用按任务计。</p>'}
  function hazards(m){const s=m.snapshot,edit=editable(m),add=m.hazardMode==='add',d=m.hazardDraft||{},road=s.roads.find(r=>r.id===m.hazardSelection)||s.roads[0],task=s.spatial?.tasks.find(t=>t.id===road.id),point=m.hazardPoint;return head('场景 / 灾情设置','设置哪里发生什么灾情',edit?'点击道路附近添加灾情，或调整已有任务。':'本轮条件已锁定；点击任务查看现场灾情。')+(edit?'<div class="lc-panel-tabs"><button data-learning-hazard-mode="existing" aria-pressed="'+!add+'">已有灾情</button><button data-learning-hazard-mode="add" aria-pressed="'+add+'">＋ 新增地点</button></div>':'')+(add?'<button class="lc-wide" data-learning="pick-hazard">'+(m.hazardPicking?'请点击地图中的道路附近':'在地图选取灾情位置')+'</button><p class="lc-picked-location">'+(point?'已选 '+point.map(v=>Number(v).toFixed(5)).join('，'):'也可先选中建筑，再将灾情设置在该建筑附近。')+'</p><form id="learning-hazard-add"><fieldset '+locked(m)+'><label class="field">灾情名称<input name="title" maxlength="40" value="'+e(d.title||'道路积水')+'" required></label><label class="field">灾情类型<select name="hazardType">'+[['pump','道路积水'],['road','道路损毁 / 复合灾情'],['bridge','桥梁受损 / 复合灾情']].map(([id,t])=>'<option value="'+id+'" '+((d.hazardType||'pump')===id?'selected':'')+'>'+t+'</option>').join('')+'</select></label><div class="lc-compact-fields">'+field('水深 / 米','depth',d.depth??.4,0,2,.01)+field('影响半径 / 米','radius',d.radius??60,40,200)+field('基础工期 / 分钟','work',d.work??30,5,90)+field('费用 / 万元','cost',d.cost??6,1,50)+'</div><label class="lc-check-field"><input name="damage" type="checkbox" '+(d.damage?'checked':'')+'>存在结构损毁</label><button class="primary lc-wide" type="submit" '+(!point||m.busy?'disabled':'')+'>添加到本轮灾情</button></fieldset></form>':'<label class="field">灾情任务<select id="learning-hazard">'+s.roads.map(r=>'<option value="'+r.id+'" '+(r.id===road.id?'selected':'')+'>'+e(r.id+' · '+(s.state.customHazards?.find(h=>h.id===r.id)?.title||({blocked:'阻断',repair:'作业中',limited:'限行',open:'通行'})[r.status]))+'</option>').join('')+'</select></label><button class="lc-wide" data-learning="focus-disaster">定位灾情 ↗</button><form id="learning-hazard-config"><fieldset '+locked(m)+'>'+field('初始水深 / 米','depth',d.depth??road.depth,0,2,.01)+'<label class="lc-check-field"><input name="damage" type="checkbox" '+((d.damage??road.damage)?'checked':'')+'>存在结构损毁</label><button class="primary lc-wide" type="submit" '+(m.busy?'disabled':'')+'>保存此处灾情</button></fieldset></form><dl class="lc-info-list"><div><dt>影响范围</dt><dd>'+(task?.radius||60)+'米</dd></div><div><dt>费用 / 工期</dt><dd>'+road.cost+'万元 / '+road.work+'分钟</dd></div></dl>'+(edit&&road.id.startsWith('F')?'<button class="lc-text-button" data-learning="remove-hazard">删除此新增灾情</button>':''))+'<p class="hint">积水0.15米起限行、0.30米起阻断；结构损毁独立于积水。范围为教学设定，重叠灾情会合并影响真实路段。</p>'}
  function score(m){const score=m.snapshot.score;return head('教学 / 评分机制','以决策结果评价学习','过程分随推演更新，结束后自动结果锁定；最后补充决策解释的评阅。')+'<div class="lc-score-preview"><b>'+Number(score.autoScore||0).toFixed(1)+'<small>/ 85 自动评价</small></b><span>'+e(score.manualPending?'解释与反思待评阅':'解释与反思 '+score.manualScore+'/15')+'</span></div>'+score.rows.map(r=>'<details class="lc-grade-item"><summary><span>'+e(r.name)+'</span><b>'+(r.score==null?'待评':r.score)+' / '+r.max+'</b></summary><p>'+e(r.reason)+'</p></details>').join('')+'<p class="hint">条件、人口、灾情、队伍配置和过程记录进入本轮报告。可达表示通道连通，不等于已救出人员；不同初始条件的分数不直接作为同题排名。</p>'}
  function extensions(m){const links=[['branch-lab','分支复盘','比较另一种选择'],['challenge-lab','学生出题','编题并自测'],['command-duel','双向脚本对战','交换脚本与处置战报'],['command-scripts','情景脚本','编排任务与投放时间'],['command-library','力量与题库','维护协作训练资源'],['command','情景任务','执行协作脚本'],['command-orders','下达指令','责任单位与反馈'],['command-reports','问题作答','处置说明与答题'],['command-discussion','小组讨论','记录决策理由'],['command-room','协作房间','创建或加入多人房间'],['command-review','协作评估','查看脚本训练结果'],['command-replay','过程回放','回看协作训练记录']];return head('教学 / 拓展协作','按任务打开拓展练习','课堂实验会保留在当前浏览器；返回“课堂实验”继续本轮。')+'<div class="lc-extension-links">'+links.map(([id,title,desc])=>'<button data-nav="'+id+'"><span><b>'+title+'</b><small>'+desc+'</small></span><i>↗</i></button>').join('')+'</div><p class="hint">拓展练习与本轮课堂分别存档。脚本协作的角色、资源库和报告采用其自身规则，不会覆盖本轮建筑、灾情和分数。</p>'}
- return {tools,rail,buildings,forces,hazards,score,extensions};
+ return {toolLabel,rail,buildings,forces,hazards,score,extensions};
 })();
 
 ;
@@ -696,7 +719,6 @@ window.FloodClassroomViews = (() => {
   const roles = { teacher: '教学组织者', student: '学生', observer: '观察者' };
   const types = { road: '道路清障', pump: '排涝', bridge: '桥梁加固' };
   const roadStates = { blocked: '阻断', repair: '作业中', limited: '限行', open: '通行' };
-  const tools = window.FloodClassroomWorkspace.tools;
 
   // 图标使用内联 SVG，避免新增资源依赖。
   function icon(name) {
@@ -771,7 +793,7 @@ window.FloodClassroomViews = (() => {
 
 
   function roadPicker(s, selected) {
-    return `<label class="field">定位作业任务<select id="learning-road"><option value="">选择任务编号</option>${s.roads.map(road => `<option value="${esc(road.id)}" ${road.id === selected ? 'selected' : ''}>${esc(road.id)}${s.state.customHazards?.find(h=>h.id===road.id)?' · '+esc(s.state.customHazards.find(h=>h.id===road.id).title):''} · ${esc(roadStates[road.status] || road.status)}</option>`).join('')}</select></label>`;
+    return `<label class="field">选择路段<select id="learning-road"><option value="">选择道路编号</option>${s.roads.map(road => `<option value="${esc(road.id)}" ${road.id === selected ? 'selected' : ''}>${esc(road.id)}${s.state.customHazards?.find(h=>h.id===road.id)?' · '+esc(s.state.customHazards.find(h=>h.id===road.id).title):''} · ${esc(roadStates[road.status] || road.status)}</option>`).join('')}</select></label>`;
   }
 
   function toolHeading(eyebrow, title, text) {
@@ -780,7 +802,7 @@ window.FloodClassroomViews = (() => {
 
   function nextTask(s) {
     if (s.role === 'observer') return ['events', '跟随小组观察操作与结果', '查看过程记录'];
-    if (!s.state.identification && s.state.time === 0 && s.state.spent === 0) return ['identify', '派遣前，先提交最初的孤岛判断', '进入孤岛识别'];
+    if (!s.state.identification && s.state.time === 0 && s.state.spent === 0) return ['identify', '派遣前，先提交最初的孤岛判断', '找交通孤岛'];
     if (!(s.predictions || []).length && s.state.time < 180) return ['predict', '写下未来时刻的可达人口与投入', '记录一次预测'];
     if (s.nextCompletionAt != null) return ['events', s.role === 'teacher' ? '可用下方快进，观察作业完成后的变化' : '等待组织者推进，观察地图与预测对照', '查看本组操作'];
     return ['dispatch', '比较受阻通道，安排下一次抢通', '选择道路与队伍'];
@@ -820,7 +842,7 @@ window.FloodClassroomViews = (() => {
     const allowed = s.phase === 'running' && s.role !== 'observer' && s.state.time === 0 && s.state.spent === 0;
     const populations = s.nodes.filter(node => node.pop > 0);
     return `${toolHeading('判断 / 初始孤岛', '哪些聚落已经断连？', '点选地图中的人口节点，或勾选下方聚落。判断它们是否仍能从基地到达。')}
-      <form id="learning-identify"><fieldset ${!allowed || busy ? 'disabled' : ''}><div class="lc-selection-label"><b>选择与基地断连的聚落</b><span>已选 ${identifySelection.length}</span></div><div class="lc-node-options">${populations.map(node => `<label class="lc-node-option ${identifySelection.includes(node.id) ? 'is-selected' : ''}"><input type="checkbox" name="node" value="${esc(node.id)}" data-learning-identify-node="${esc(node.id)}" ${identifySelection.includes(node.id) ? 'checked' : ''}><span><b title="${esc(node.name)}">${esc(node.name)}</b><small>${node.pop} 人</small></span></label>`).join('')}</div><button type="submit" class="primary lc-wide" ${!allowed || busy ? 'disabled' : ''}>提交识别判断</button></fieldset></form>
+      <form id="learning-identify"><fieldset ${!allowed || busy ? 'disabled' : ''}><div class="lc-selection-label"><b>选出救援队从基地到不了的地点</b><span>已选 ${identifySelection.length}</span></div><div class="lc-node-options">${populations.map(node => `<label class="lc-node-option ${identifySelection.includes(node.id) ? 'is-selected' : ''}"><input type="checkbox" name="node" value="${esc(node.id)}" data-learning-identify-node="${esc(node.id)}" ${identifySelection.includes(node.id) ? 'checked' : ''}><span><b title="${esc(node.name)}">${esc(node.name)}</b><small>${node.pop} 人</small></span></label>`).join('')}</div><button type="submit" class="primary lc-wide" ${!allowed || busy ? 'disabled' : ''}>提交识别判断</button></fieldset></form>
       ${!allowed ? `<p class="lc-inline-notice">${s.role === 'observer' ? '观察者只读查看小组的识别结果。' : '识别需在派遣和推进前提交，本轮初始判断已锁定。'}</p>` : '<p class="hint">可不选任何聚落；提交后显示与模型判定的对照。</p>'}
       ${s.state.identification ? identificationFeedback(s, s.state.identification) : '<div class="lc-scoring-note">这是一项25分识别练习反馈，不计入本轮自动85分。</div>'}`;
   }
@@ -838,7 +860,7 @@ window.FloodClassroomViews = (() => {
     const { snapshot: s, busy, predictionDraft = {} } = model;
     const allowed = s.role !== 'observer' && s.state.time < 180;
     const targetInvalid = Number(predictionDraft.target) <= s.state.time || (s.predictions || []).some(p => p.target === Number(predictionDraft.target));
-    return `${toolHeading('预测 / 决策依据', '先写判断，再看结果', '选择一个未来时刻，预测届时的可达人口与累计投入，并说明依据。')}
+    return `${toolHeading('预测 / 决策依据', '估一估能到多少人、要花多少钱', '选择一个未来时刻，预测届时的可达人口与累计投入，并说明依据。')}
       <form id="learning-predict"><fieldset ${!allowed || busy ? 'disabled' : ''}><div class="form-grid"><label class="field">目标时刻 / T+分钟<input name="target" type="number" min="${s.state.time + 1}" max="180" step="1" value="${esc(predictionDraft.target ?? '35')}" required></label><label class="field">预计可达人口 / 人<input name="population" type="number" min="0" max="${s.stats.pop}" step="1" value="${esc(predictionDraft.population ?? '')}" placeholder="0–1520" required></label><label class="field lc-full-field">预计累计投入 / 万元<input name="spent" type="number" min="${s.state.spent}" max="${s.config.budget}" step="0.01" value="${esc(predictionDraft.spent ?? '')}" placeholder="${s.state.spent}–${s.config.budget}" required></label><label class="field lc-full-field">判断依据<textarea name="reason" minlength="10" maxlength="1000" rows="3" placeholder="例如：先恢复哪条通道，会连接哪些聚落？" required>${esc(predictionDraft.reason ?? '')}</textarea></label></div><button type="submit" class="primary lc-wide" ${!allowed || busy ? 'disabled' : ''}>保存本次预测</button></fieldset></form>
       ${allowed && targetInvalid ? '<div class="lc-inline-notice">这个时刻已经过去或已提交预测。<button class="lc-text-button" data-learning="fresh-prediction">准备下一次预测 →</button></div>' : ''}<p class="hint">${s.role === 'observer' ? '观察者可查看小组预测，不可提交。' : `当前T+${s.state.time}分钟，目标时刻须晚于现在。预测用于学习对照，不直接计分。`}</p><div class="lc-panel-section"><h4>本组预测 <span>${s.predictions?.length || 0} 条</span></h4>${predictionCards(s.predictions)}</div>`;
   }
@@ -857,7 +879,7 @@ window.FloodClassroomViews = (() => {
     const chosen = options.find(option => option.allowed && option.crewId === model.crewSelection?.[road.id]) || options.find(option => option.allowed);
     let action;
     if (working) {
-      action = `<section class="lc-job-progress"><span class="lc-status-tag is-good">已派遣 · 正在作业</span><h4>${activeCrew ? esc(activeCrew.name) + ' / ' + esc(activeCrew.id) : '队伍已在本通道执行作业'}</h4>${activeCrew ? `<p>预计 T+<b>${activeCrew.job.end}</b> 分钟完成${activeCrew.job.end > 180 ? '（本轮推演截止T+180）' : ''}。</p>` : ''}<p>无需重复派遣。${s.role === 'teacher' ? '可使用下方快进查看作业结果。' : '由教学组织者推进时间。'}</p></section>`;
+      action = `<section class="lc-job-progress"><span class="lc-status-tag is-good">已派遣 · 正在作业</span><h4>${activeCrew ? esc(activeCrew.name) + ' / ' + esc(activeCrew.id) : '队伍已在本通道执行作业'}</h4>${activeCrew ? `<p>预计 T+<b>${activeCrew.job.end}</b> 分钟完成${activeCrew.job.end > 180 ? '（本轮推演截止T+180）' : ''}。</p>` : ''}<p>无需重复派遣。${s.role === 'teacher' ? '想看这条路何时恢复，点下方「快进到下次抢通完成」。' : '由教学组织者推进时间。'}</p></section>`;
     } else if (passable) {
       action = `<section class="lc-job-progress"><span class="lc-status-tag is-good">${road.status === 'limited' ? '限行，仍可通行' : '道路已通行'}</span><h4>无需再次派遣队伍</h4><p>可以选择下一条受阻道路，继续比较抢通优先级。</p></section>`;
     } else {
@@ -894,13 +916,14 @@ window.FloodClassroomViews = (() => {
     const W=window.FloodClassroomWorkspace;
     const toolPanels = { buildings:W.buildings,forces:W.forces,hazards:W.hazards,score:W.score,extensions:W.extensions,route: routePanel, observe: observePanel, identify: identifyPanel, predict: predictPanel, dispatch: dispatchPanel, events: eventsPanel };
     const renderTool = toolPanels[tool] || observePanel;
+    const activeToolLabel = esc(W.toolLabel(model,tool));
     const canControlTime = s.role === 'teacher' && !busy;
     const identifying = panelOpen && tool === 'identify' && !s.state.identification;
     return `<section class="lc-experiment"><div class="lc-running-head"><p><b>${model.setup?'场景准备':'本轮任务'}</b> ${model.setup?'选建筑、配力量、设灾情，保存后开始实验。':'先判断、再决策，用结果解释你的选择。'}</p><div class="lc-live-stats"><span>仿真 <b>T+${s.state.time}</b> 分钟</span><span>可达 <b>${s.stats.available}</b> 人</span><span>剩余 <b>${s.config.budget - s.state.spent}</b> 万元</span></div></div>
       <div class="lc-map-work ${panelOpen ? 'has-tool-panel' : 'is-map-only'} ${tool === 'predict' || tool === 'events' ? 'lc-panel-first-mobile' : ''}">${W.rail(model,icon)}
       <section class="lc-map-column" aria-label="课堂实验地图"><div class="lc-layer-bar"><button data-learning="layers" aria-expanded="${Boolean(layersOpen)}">${icon('map')} 图层</button><span class="lc-map-instruction">云龙湖及周边城区 · 虚线为教学任务范围</span>${identifying ? '<span class="lc-map-key is-neutral"><i></i>沿道路判断连通</span>' : '<span class="lc-map-key"><i></i>可达 <i></i>断连</span>'}${layersOpen ? `<div class="lc-layer-popover"><div><b>空间信息图层</b><button data-learning="layers" aria-label="关闭图层">×</button></div>${[['people', '人口'], ['forces','人员力量分布'], ['roads', '断路与通行状态'], ['floods', '洪涝积水与水纹'], ['buildings', '建筑']].map(([id, label]) => `<label><input type="checkbox" data-learning-layer="${id}" ${layers[id] ? 'checked' : ''}>${label}</label>`).join('')}<p>灾情沿真实道路定位；水深、损毁和人口为教学设定。</p></div>` : ''}</div>${sceneHTML}${topology(model)}</section>
-      ${panelOpen ? `<aside class="lc-tool-panel" aria-label="${esc(tools.find(item => item[0] === tool)?.[1] || '观察地图')}" data-learning-current-tool="${esc(tool)}"><div class="lc-panel-toolbar"><span>当前操作</span><button data-learning="close-panel" aria-label="收起操作面板">收起 ×</button></div>${renderTool(model)}</aside>` : ''}</div>
-      ${model.setup?`<div class="lc-setup-map-footer"><span><b>准备阶段</b> · 配置保存后用于本轮推演与评分；开始后锁定。</span><button class="primary" data-learning="start" ${s.role!=='teacher'||busy?'disabled':''}>开始实验 →</button></div>`:`<div class="lc-time-controls"><div class="lc-time-summary"><span class="lc-clock-label">仿真时钟</span><b>T+${s.state.time}<small> / ${s.config.horizon || 180} 分钟</small></b><span>${s.nextCompletionAt != null ? `作业预计 T+${s.nextCompletionAt} 完成${s.nextCompletionAt > 180 ? '（本轮截止180）' : ''}` : '暂无正在执行的作业'}</span></div><div class="lc-time-actions"><button data-learning="advance" ${canControlTime ? '' : 'disabled'}>推进5分钟</button><button data-learning="advance-next" ${canControlTime && s.nextCompletionAt != null ? '' : 'disabled'}>快进到作业完成</button><button class="lc-finish-button" data-learning="finish" ${canControlTime ? '' : 'disabled'}>结束并生成报告</button></div></div>`}
+      ${panelOpen ? `<aside class="lc-tool-panel" aria-label="${activeToolLabel}" data-learning-current-tool="${esc(tool)}"><div class="lc-panel-toolbar"><strong>${activeToolLabel}</strong><button data-learning="close-panel" aria-label="收起操作面板">收起 ×</button></div>${renderTool(model)}</aside>` : ''}</div>
+      ${model.setup?`<div class="lc-setup-map-footer"><span><b>准备阶段</b> · 配置保存后用于本轮推演与评分；开始后锁定。</span><button class="primary" data-learning="start" ${s.role!=='teacher'||busy?'disabled':''}>开始实验 →</button></div>`:`<div class="lc-time-controls"><div class="lc-time-summary"><span class="lc-clock-label">实验时间</span><b>T+${s.state.time}<small> / ${s.config.horizon || 180} 分钟</small></b><span>${s.nextCompletionAt != null ? `作业预计 T+${s.nextCompletionAt} 完成${s.nextCompletionAt > 180 ? '（本轮截止180）' : ''}` : '暂无正在执行的作业'}</span></div><div class="lc-time-actions"><button data-learning="advance" ${canControlTime ? '' : 'disabled'}>推进 5 分钟</button><button data-learning="advance-next" ${canControlTime && s.nextCompletionAt != null ? '' : 'disabled'}>快进到下次抢通完成</button><button class="lc-finish-button" data-learning="finish" ${canControlTime ? '' : 'disabled'}>结束并生成报告</button></div></div>`}
       <p class="lc-model-note">${esc(s.model.name)} · 人口、灾情与作业参数为教学设定。${s.role !== 'teacher' ? '由教学组织者推进时间。' : ''}</p></section>`;
   }
 
@@ -1090,7 +1113,19 @@ window.FloodLearningUI = (() => {
   }
 
   function redraw() {
-    if (active()) window.render();
+    if (active()) {
+      const rail = document.querySelector('.lc-stack-rail');
+      const scroll = rail?.scrollTop || 0;
+      const focused = rail?.contains(document.activeElement) ? document.activeElement : null;
+      window.render();
+      const updated = document.querySelector('.lc-stack-rail');
+      if (updated) {
+        const key = focused?.dataset.learningTool;
+        if (key) updated.querySelector('[data-learning-tool="' + CSS.escape(key) + '"]')?.focus({ preventScroll:true });
+        else if (focused?.matches('summary')) updated.querySelector('.lc-more-tools > summary')?.focus({ preventScroll:true });
+        updated.scrollTop = scroll;
+      }
+    }
     if (model.notice !== lastNotice) {
       clearTimeout(noticeTimer);
       lastNotice = model.notice;

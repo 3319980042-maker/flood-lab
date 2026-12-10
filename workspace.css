@@ -757,12 +757,105 @@ body.classroom-map-open #nav .nav-course>b{font-size:25px}
 @media(max-width:1100px) and (min-width:761px){body.classroom-map-open #nav{padding-left:10px;padding-right:10px}body.classroom-map-open #nav .nav-course{margin-left:8px;margin-right:8px}.lc-map-top .lc-heading{gap:8px}.lc-map-session{display:none}.lc-map-top .lc-header-actions .lc-service{display:none}.lc-experiment .lc-tool-rail.lc-stack-rail{width:96px}.lc-experiment .lc-tool-panel{left:118px;width:292px}.lc-experiment .lc-map-work .geo-camera-controls{left:118px}.lc-experiment .has-tool-panel .geo-camera-controls{left:422px}}
 @media(max-width:760px){body.classroom-map-open #nav{height:auto;max-height:none;padding:7px 12px}body.classroom-map-open #nav .nav-course{margin-bottom:16px}.lc-select-menu .lc-select-option{min-height:42px}.learning-shell label.lc-node-option{min-height:40px;padding:7px 8px;gap:8px}.learning-shell .lc-node-option>span{gap:5px}.learning-shell .lc-node-option b{font-size:12px}.learning-shell .lc-node-option small{font-size:10px}}
 
-.lc-core-tools{display:grid;gap:5px;padding:3px 0 8px}
-.lc-stack-rail .lc-more-tools{border-top:1px solid #ffffff38;padding-top:5px}
-.lc-stack-rail .lc-more-tools>summary{min-height:36px;color:#e6ede9;cursor:pointer}
-.lc-experiment .lc-tool-rail.lc-stack-rail{bottom:auto;max-height:calc(100% - 122px)}
-@media(max-width:760px){
-  .lc-experiment .lc-tool-rail.lc-stack-rail{max-height:calc(100% - 104px)}
-  .lc-stack-rail .lc-more-tools>summary{display:grid;place-items:center;min-height:42px;font-size:10px}
-  .lc-more-tools>summary:after{display:block}
+.lc-experiment {
+  --lc-rail-width: 174px;
+  --lc-rail-right: calc(12px + var(--lc-rail-width));
+  --lc-operation-width: 328px;
+}
+.lc-experiment .lc-tool-rail.lc-stack-rail {
+  bottom:auto;
+  width:var(--lc-rail-width);
+  max-height:calc(100% - 122px);
+  padding:7px;
+  background:#163744;
+}
+.lc-experiment .lc-tool-panel {
+  left:calc(var(--lc-rail-right) + 12px);
+  width:var(--lc-operation-width);
+}
+.lc-experiment .lc-map-work .geo-camera-controls {
+  left:calc(var(--lc-rail-right) + 12px);
+}
+.lc-experiment .has-tool-panel .geo-camera-controls {
+  left:calc(var(--lc-rail-right) + var(--lc-operation-width) + 24px);
+  top:64px;
+  max-width:calc(100% - var(--lc-rail-right) - var(--lc-operation-width) - 36px);
+  flex-wrap:wrap;
+}
+.lc-experiment .lc-panel-toolbar>strong {
+  color:#264c57;
+  font-size:13px;
+}
+.lc-core-tools {
+  display:grid;
+  gap:4px;
+  padding-bottom:8px;
+}
+.lc-experiment .lc-stack-rail .lc-tool-rail-title {
+  margin:3px 6px 6px;
+  color:#d3e4e4;
+  font-size:12px;
+  font-weight:700;
+}
+.learning-shell .lc-experiment .lc-core-tools button {
+  min-height:47px;
+  padding:5px 6px;
+  gap:7px;
+}
+.learning-shell .lc-experiment .lc-tool-rail.lc-stack-rail button.is-active {
+  background:#f3c995;
+  border-color:#f3c995;
+  color:#332519;
+  box-shadow:none;
+}
+.learning-shell .lc-experiment .lc-stack-rail .lc-tool-step {
+  display:grid;
+  place-items:center;
+  flex:0 0 21px;
+  height:21px;
+  border:1px solid #73919b;
+  border-radius:5px;
+  color:#dbebed;
+  font-size:11px;
+  font-weight:700;
+}
+.learning-shell .lc-experiment .lc-stack-rail .is-active .lc-tool-step {
+  background:#6b462e;
+  border-color:#6b462e;
+  color:#fff9ef;
+}
+.learning-shell .lc-experiment .lc-stack-rail .lc-tool-copy {
+  display:grid;
+  min-width:0;
+  gap:2px;
+  letter-spacing:0;
+  white-space:normal;
+  line-height:1.25;
+}
+.lc-tool-copy b { font-size:13px; font-weight:700; }
+.lc-tool-copy small { color:#bad3d6; font-size:10px; line-height:1.25; }
+.lc-stack-rail .is-active .lc-tool-copy small { color:#533c2f; }
+.lc-stack-rail .lc-more-tools { border-top:1px solid #ffffff38; padding-top:4px; }
+.lc-stack-rail .lc-more-tools>summary { min-height:36px; color:#e6ede9; cursor:pointer; }
+.lc-stack-rail button:focus-visible,.lc-stack-rail summary:focus-visible {
+  outline:2px solid #8fddcc;
+  outline-offset:-2px;
+}
+@media(min-width:761px) and (max-width:1100px) {
+  .lc-experiment { --lc-rail-width:135px; --lc-operation-width:min(282px, calc(100% - 185px)); }
+}
+@media(max-width:760px) {
+  .lc-experiment { --lc-rail-width:67px; --lc-rail-right:calc(8px + var(--lc-rail-width)); }
+  .lc-experiment .lc-tool-rail.lc-stack-rail { max-height:calc(100% - 104px); padding:4px 3px; }
+  .lc-experiment .lc-tool-panel,.lc-experiment .lc-map-work .geo-camera-controls,
+  .lc-experiment .has-tool-panel .geo-camera-controls { left:calc(var(--lc-rail-right) + 8px); }
+  .lc-experiment .lc-tool-panel { width:auto; }
+  .lc-experiment .has-tool-panel .geo-camera-controls { top:53px; max-width:calc(100% - var(--lc-rail-right) - 16px); }
+  .lc-experiment .lc-stack-rail .lc-tool-rail-title { margin:4px 0 2px; font-size:10px; text-align:center; }
+  .learning-shell .lc-experiment .lc-core-tools button { min-height:45px; padding:3px 1px; gap:3px; text-align:center; }
+  .learning-shell .lc-experiment .lc-stack-rail .lc-tool-step { flex:0 0 auto; width:17px; height:17px; font-size:10px; }
+  .lc-tool-copy b { font-size:10px; }
+  .lc-tool-copy small { display:none; }
+  .lc-stack-rail .lc-more-tools>summary { display:grid; place-items:center; min-height:38px; font-size:10px; }
+  .lc-more-tools>summary:after { display:block; }
 }
